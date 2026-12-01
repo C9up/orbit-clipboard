@@ -1,4 +1,5 @@
 import { Exception } from "@c9up/flare";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { errors as webErrors } from "../../src/index.js";
 import { errors as phoneErrors } from "../../src/index.rn.js";
@@ -11,5 +12,17 @@ describe("orbit-clipboard > errors", () => {
 		expect(error.code).toBe("E_ORBIT_CLIPBOARD_DENIED");
 		expect(error.status).toBe(500);
 		expect(error.message).toBe("[orbit-clipboard] refused");
+	});
+
+	it("is exported without an export namespace, which Metro's Babel preset does not compile", () => {
+		const src = decodeURIComponent(
+			new URL("../../src/", import.meta.url).pathname,
+		);
+		const offenders = ts.sys
+			.readDirectory(src, [".ts"])
+			.filter((file) =>
+				/^\s*export\s*\*\s*as\s/m.test(ts.sys.readFile(file) ?? ""),
+			);
+		expect(offenders).toEqual([]);
 	});
 });

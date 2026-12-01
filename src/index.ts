@@ -12,13 +12,14 @@
  * clipboard: both calls reject with `E_ORBIT_CLIPBOARD_UNAVAILABLE`.
  */
 import type { Exception } from "@c9up/flare";
+// Not `export * as errors from`: React Native's Babel preset (what Metro runs
+// over node_modules) does not transform an export namespace, and the bundle fails.
+import * as errors from "./errors.js";
 import {
 	E_ORBIT_CLIPBOARD_DENIED,
 	E_ORBIT_CLIPBOARD_UNAVAILABLE,
 } from "./errors.js";
 import { codeOf, messageOf } from "./platform.js";
-
-export * as errors from "./errors.js";
 
 interface WebClipboard {
 	writeText(text: string): Promise<void>;
@@ -75,3 +76,5 @@ export async function readText(): Promise<string> {
 		throw refused(error);
 	}
 }
+
+export { errors };
