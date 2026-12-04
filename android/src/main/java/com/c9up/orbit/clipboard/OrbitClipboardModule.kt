@@ -9,7 +9,8 @@ import com.facebook.react.bridge.UiThreadUtil
 /**
  * The system clipboard, as `@c9up/orbit-clipboard` reads and writes it on a
  * phone: plain text only. Android lets an app read the clipboard only while it
- * has focus (10+) and tells the user when it does (13+), as a browser asks.
+ * has focus (10+) and tells the user when it reads what another app copied
+ * (12+), as a browser asks.
  */
 class OrbitClipboardModule(context: ReactApplicationContext) : NativeOrbitClipboardSpec(context) {
     override fun getName(): String = NAME
