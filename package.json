@@ -1,6 +1,6 @@
 {
   "name": "@c9up/orbit-clipboard",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Orbit clipboard — the system clipboard, one call in the browser and on a phone",
   "license": "MIT",
   "repository": {
