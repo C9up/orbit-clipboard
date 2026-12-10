@@ -2,9 +2,10 @@ package com.c9up.orbit.clipboard
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import com.facebook.react.bridge.Promise
-import com.facebook.react.bridge.ReactApplicationContext
-import com.facebook.react.bridge.UiThreadUtil
+import com.c9up.orbit.modules.OrbitContext
+import com.c9up.orbit.modules.OrbitMethod
+import com.c9up.orbit.modules.OrbitModule
+import com.c9up.orbit.modules.OrbitPromise
 
 /**
  * The system clipboard, as `@c9up/orbit-clipboard` reads and writes it on a
@@ -12,15 +13,14 @@ import com.facebook.react.bridge.UiThreadUtil
  * has focus (10+) and tells the user when it reads what another app copied
  * (12+), as a browser asks.
  */
-class OrbitClipboardModule(context: ReactApplicationContext) : NativeOrbitClipboardSpec(context) {
-    override fun getName(): String = NAME
-
+class OrbitClipboardModule(context: OrbitContext) : OrbitModule(context) {
     private fun manager(): ClipboardManager? =
-        reactApplicationContext.getSystemService(ClipboardManager::class.java)
+        context.applicationContext.getSystemService(ClipboardManager::class.java)
 
-    override fun writeText(text: String, promise: Promise) {
+    @OrbitMethod
+    fun writeText(text: String, promise: OrbitPromise) {
         // Some vendors' clipboard services expect the main thread.
-        UiThreadUtil.runOnUiThread {
+        context.runOnUiThread {
             val clipboard = manager()
             if (clipboard == null) {
                 promise.reject(UNAVAILABLE, "this device has no clipboard service")
@@ -35,8 +35,9 @@ class OrbitClipboardModule(context: ReactApplicationContext) : NativeOrbitClipbo
         }
     }
 
-    override fun readText(promise: Promise) {
-        UiThreadUtil.runOnUiThread {
+    @OrbitMethod
+    fun readText(promise: OrbitPromise) {
+        context.runOnUiThread {
             val clipboard = manager()
             if (clipboard == null) {
                 promise.reject(UNAVAILABLE, "this device has no clipboard service")
@@ -46,7 +47,7 @@ class OrbitClipboardModule(context: ReactApplicationContext) : NativeOrbitClipbo
                 val clip = clipboard.primaryClip
                 val text =
                     if (clip == null || clip.itemCount == 0) ""
-                    else clip.getItemAt(0).coerceToText(reactApplicationContext)?.toString() ?: ""
+                    else clip.getItemAt(0).coerceToText(context.applicationContext)?.toString() ?: ""
                 promise.resolve(text)
             } catch (error: SecurityException) {
                 // Read while the app is not in focus: Android refuses.

@@ -1,11 +1,12 @@
 /**
- * `@c9up/orbit-clipboard` on a phone: the app's OrbitClipboard TurboModule
- * (android/…/OrbitClipboardModule.kt), which React Native's autolinking adds
- * to an app built by `ream android:*`. React Native's bundler takes this file
- * in place of index.ts (the `react-native` condition and field); it exports
- * what index.ts exports.
+ * `@c9up/orbit-clipboard` on a phone: the app's OrbitClipboard module
+ * (android/…/OrbitClipboardModule.kt), which `ream android:*` registers in
+ * orbit's native module registry. The phone's bundler takes this file in
+ * place of index.ts (the `react-native` condition and field); it exports what
+ * index.ts exports.
  */
 import type { Exception } from "@c9up/flare";
+import { hasNativeModule, nativeModule } from "@c9up/orbit/modules";
 // Not `export * as errors from`: React Native's Babel preset (what Metro runs
 // over node_modules) does not transform an export namespace, and the bundle fails.
 import * as errors from "./errors.js";
@@ -20,43 +21,21 @@ interface NativeClipboard {
 	readText(): Promise<string>;
 }
 
-function isNativeClipboard(value: unknown): value is NativeClipboard {
-	return (
-		typeof value === "object" &&
-		value !== null &&
-		typeof Reflect.get(value, "writeText") === "function" &&
-		typeof Reflect.get(value, "readText") === "function"
-	);
-}
-
-/**
- * OrbitClipboard, as TurboModuleRegistry finds a module: the TurboModule
- * proxy, then `nativeModuleProxy` — the only one a bridgeless app installs.
- */
-function lookup(): NativeClipboard | undefined {
-	const proxy: unknown = Reflect.get(globalThis, "__turboModuleProxy");
-	if (typeof proxy === "function") {
-		const module: unknown = Reflect.apply(proxy, undefined, ["OrbitClipboard"]);
-		if (isNativeClipboard(module)) return module;
-	}
-	const modules: unknown = Reflect.get(globalThis, "nativeModuleProxy");
-	if (typeof modules === "object" && modules !== null) {
-		const module: unknown = Reflect.get(modules, "OrbitClipboard");
-		if (isNativeClipboard(module)) return module;
-	}
-	return undefined;
-}
-
-let cached: NativeClipboard | undefined;
+const NAME = "OrbitClipboard";
 
 function native(): NativeClipboard {
-	cached ??= lookup();
-	if (cached === undefined) {
+	let present = false;
+	try {
+		present = hasNativeModule(NAME);
+	} catch {
+		// No registry at all: the same answer as no module.
+	}
+	if (!present) {
 		throw new E_ORBIT_CLIPBOARD_UNAVAILABLE([
-			"the OrbitClipboard module is not in the app: build it with `ream android:*`, whose autolinking adds it",
+			"the OrbitClipboard module is not in the app: build it with `ream android:*`, which registers it",
 		]);
 	}
-	return cached;
+	return nativeModule<NativeClipboard>(NAME);
 }
 
 function refused(error: unknown): Exception {

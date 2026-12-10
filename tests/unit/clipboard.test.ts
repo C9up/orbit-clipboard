@@ -1,13 +1,13 @@
 /**
  * One call in the browser and on a phone: the browser's navigator.clipboard,
- * and the app's OrbitClipboard module through React Native's lookup.
+ * and the app's OrbitClipboard module through orbit's native module registry.
  */
+import { installFakeModules } from "@c9up/orbit/modules/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 afterEach(() => {
 	vi.unstubAllGlobals();
-	Reflect.deleteProperty(globalThis, "__turboModuleProxy");
-	Reflect.deleteProperty(globalThis, "nativeModuleProxy");
+	Reflect.deleteProperty(globalThis, "__orbitNative");
 	vi.resetModules();
 });
 
@@ -70,28 +70,19 @@ describe("on a phone", () => {
 		expect(Object.keys(rn).sort()).toEqual(Object.keys(web).sort());
 	});
 
-	it("calls the OrbitClipboard module a bridgeless app exposes on nativeModuleProxy", async () => {
-		Reflect.set(globalThis, "nativeModuleProxy", {
-			OrbitClipboard: fakeClipboard(),
-		});
+	it("calls the app's OrbitClipboard module", async () => {
+		const native = installFakeModules({ OrbitClipboard: fakeClipboard() });
 		const { readText, writeText } = await import("../../src/index.rn.js");
-		await writeText("safety 42");
-		expect(await readText()).toBe("safety 42");
-	});
-
-	it("takes the TurboModule proxy first, as TurboModuleRegistry does", async () => {
-		const asked: string[] = [];
-		Reflect.set(globalThis, "__turboModuleProxy", (name: string) => {
-			asked.push(name);
-			return fakeClipboard();
-		});
-		const { writeText } = await import("../../src/index.rn.js");
-		await writeText("x");
-		expect(asked).toEqual(["OrbitClipboard"]);
+		await writeText("safety 42 \u{1F600}");
+		expect(await readText()).toBe("safety 42 \u{1F600}");
+		expect(native.calls).toEqual([
+			["OrbitClipboard", "writeText", ["safety 42 \u{1F600}"]],
+			["OrbitClipboard", "readText", []],
+		]);
 	});
 
 	it("names the module's refusal, and an app built without the module", async () => {
-		Reflect.set(globalThis, "nativeModuleProxy", {
+		installFakeModules({
 			OrbitClipboard: fakeClipboard({ code: "E_ORBIT_CLIPBOARD_DENIED" }),
 		});
 		const rn = await import("../../src/index.rn.js");
@@ -99,11 +90,17 @@ describe("on a phone", () => {
 			code: "E_ORBIT_CLIPBOARD_DENIED",
 		});
 		vi.resetModules();
-		Reflect.set(globalThis, "nativeModuleProxy", {});
+		installFakeModules({});
 		const bare = await import("../../src/index.rn.js");
 		await expect(bare.writeText("x")).rejects.toMatchObject({
 			code: "E_ORBIT_CLIPBOARD_UNAVAILABLE",
 			message: expect.stringContaining("ream android:*"),
+		});
+		vi.resetModules();
+		Reflect.deleteProperty(globalThis, "__orbitNative");
+		const hostless = await import("../../src/index.rn.js");
+		await expect(hostless.readText()).rejects.toMatchObject({
+			code: "E_ORBIT_CLIPBOARD_UNAVAILABLE",
 		});
 	});
 });
