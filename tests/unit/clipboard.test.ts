@@ -54,6 +54,23 @@ describe("in the browser", () => {
 		});
 	});
 
+	it("reads a refusal that is not an Error as an unavailable clipboard", async () => {
+		const rejecting = (reason: unknown) => ({
+			writeText: () => Promise.reject(reason),
+			readText: () => Promise.reject(reason),
+		});
+		vi.stubGlobal("navigator", { clipboard: rejecting("blocked by policy") });
+		const web = await import("../../src/index.js");
+		await expect(web.readText()).rejects.toMatchObject({
+			code: "E_ORBIT_CLIPBOARD_UNAVAILABLE",
+			message: expect.stringContaining("blocked by policy"),
+		});
+		vi.stubGlobal("navigator", { clipboard: rejecting({ name: 42 }) });
+		await expect(web.writeText("x")).rejects.toMatchObject({
+			code: "E_ORBIT_CLIPBOARD_UNAVAILABLE",
+		});
+	});
+
 	it("has no clipboard on the server", async () => {
 		vi.stubGlobal("navigator", undefined);
 		const { readText } = await import("../../src/index.js");
@@ -87,6 +104,9 @@ describe("on a phone", () => {
 		});
 		const rn = await import("../../src/index.rn.js");
 		await expect(rn.readText()).rejects.toMatchObject({
+			code: "E_ORBIT_CLIPBOARD_DENIED",
+		});
+		await expect(rn.writeText("x")).rejects.toMatchObject({
 			code: "E_ORBIT_CLIPBOARD_DENIED",
 		});
 		vi.resetModules();
