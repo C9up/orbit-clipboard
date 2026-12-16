@@ -5,7 +5,8 @@ import java.io.InputStreamReader
 
 /**
  * The rules of a clipboard read that need no phone: how much text a
- * `content://` item may stream, and what stands for one that does not open.
+ * `content://` item may stream, what stands for one that does not open, and
+ * when an empty clipboard is a refusal.
  */
 internal object ClipText {
     /**
@@ -42,4 +43,13 @@ internal object ClipText {
      */
     fun unopened(scheme: String?, uri: String): String =
         if (scheme == "content" || scheme == "android.resource" || scheme == "file") "" else uri
+
+    /**
+     * Whether an empty clipboard is Android refusing the read. From Android 10
+     * the system answers an app out of focus with no clip rather than an
+     * exception; an app in focus with no clip just has nothing to paste.
+     */
+    fun refused(sdk: Int, focused: Boolean): Boolean = sdk >= ANDROID_10 && !focused
+
+    private const val ANDROID_10 = 29
 }

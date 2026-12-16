@@ -16,8 +16,10 @@ const pasted = await readText(); // "" when it holds no text
   `ream android:*` includes and registers — nothing to wire. React
   Native's autolinking leaves it out. The app's bundle takes `index.rn` in
   place of `index` (the `react-native` export condition and field).
-  Android lets an app read the clipboard only while it has focus (10+) and
-  tells the user when it reads what another app copied (12+).
+  Android lets an app read the clipboard only while it has focus (10+),
+  answering an app out of focus with an empty clipboard, which `readText`
+  turns into `E_ORBIT_CLIPBOARD_DENIED`; it tells the user when an app
+  reads what another app copied (12+).
 - **Server**: there is no clipboard; both calls reject.
 
 Plain text only.

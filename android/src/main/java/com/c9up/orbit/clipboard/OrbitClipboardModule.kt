@@ -3,6 +3,7 @@ package com.c9up.orbit.clipboard
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.os.Build
 import com.c9up.orbit.modules.OrbitContext
 import com.c9up.orbit.modules.OrbitMethod
 import com.c9up.orbit.modules.OrbitModule
@@ -53,9 +54,19 @@ class OrbitClipboardModule(context: OrbitContext) : OrbitModule(context) {
             }
             try {
                 val clip = clipboard.primaryClip
-                promise.resolve(if (clip == null || clip.itemCount == 0) "" else text(clip.getItemAt(0)))
+                if (clip == null || clip.itemCount == 0) {
+                    // Out of focus, Android 10+ hands back no clip, not an error.
+                    val focused = context.currentActivity?.hasWindowFocus() == true
+                    if (ClipText.refused(Build.VERSION.SDK_INT, focused)) {
+                        promise.reject(DENIED, "reading the clipboard was refused: the app is not in focus")
+                    } else {
+                        promise.resolve("")
+                    }
+                } else {
+                    promise.resolve(text(clip.getItemAt(0)))
+                }
             } catch (error: SecurityException) {
-                // Read while the app is not in focus: Android refuses.
+                // Read refused with an exception (some vendors, older systems).
                 promise.reject(DENIED, error.message ?: "reading the clipboard was refused", error)
             } catch (error: ClipText.TooLarge) {
                 promise.reject(TOO_LARGE, error.message, error)

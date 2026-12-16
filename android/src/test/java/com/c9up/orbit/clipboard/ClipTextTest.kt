@@ -1,6 +1,7 @@
 package com.c9up.orbit.clipboard
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -56,4 +57,14 @@ class ClipTextTest {
     assertEquals("", ClipText.unopened("android.resource", "android.resource://pkg/1"))
     assertEquals("https://example.com/a", ClipText.unopened("https", "https://example.com/a"))
   }
+
+    @Test
+    fun takesAnEmptyClipboardOutOfFocusForARefusal() {
+        // Android 13, another app in front: the system hands back no clip.
+        assertTrue(ClipText.refused(33, focused = false))
+        assertTrue(ClipText.refused(29, focused = false))
+        // In focus, or before Android 10 (which threw instead): just empty.
+        assertFalse(ClipText.refused(33, focused = true))
+        assertFalse(ClipText.refused(28, focused = false))
+    }
 }
