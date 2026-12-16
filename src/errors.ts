@@ -16,3 +16,9 @@ export const E_ORBIT_CLIPBOARD_DENIED = createError<[string]>(
 	"[orbit-clipboard] %s",
 	"E_ORBIT_CLIPBOARD_DENIED",
 );
+
+/** A phone's clipboard holds more text than a read returns (a file another app put there). */
+export const E_ORBIT_CLIPBOARD_TOO_LARGE = createError<[string]>(
+	"[orbit-clipboard] %s",
+	"E_ORBIT_CLIPBOARD_TOO_LARGE",
+);

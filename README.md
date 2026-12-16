@@ -28,8 +28,9 @@ Every failure carries a `code`, and is an instance of the class of that name in 
 
 | Code | Cause |
 |---|---|
-| `E_ORBIT_CLIPBOARD_UNAVAILABLE` | No clipboard to reach: the server, an insecure page, an app built without the module. |
+| `E_ORBIT_CLIPBOARD_UNAVAILABLE` | No clipboard to reach: the server, an insecure page, an app built without the module; or the phone's clipboard service failed (a clip larger than Android passes between apps, about 1 MB). |
 | `E_ORBIT_CLIPBOARD_DENIED` | The platform refused: no permission, or the page / app was not in focus. |
+| `E_ORBIT_CLIPBOARD_TOO_LARGE` | On a phone, the clipboard holds a file (a `content://` item) of more than 1,048,576 characters of text: `readText` stops reading there rather than load it whole. |
 
 ## License
 

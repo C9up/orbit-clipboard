@@ -90,6 +90,14 @@ describe("on a phone", () => {
 			code: "E_ORBIT_CLIPBOARD_DENIED",
 		});
 		vi.resetModules();
+		installFakeModules({
+			OrbitClipboard: fakeClipboard({ code: "E_ORBIT_CLIPBOARD_TOO_LARGE" }),
+		});
+		const huge = await import("../../src/index.rn.js");
+		const tooLarge = await huge.readText().catch((error: unknown) => error);
+		expect(tooLarge).toBeInstanceOf(huge.errors.E_ORBIT_CLIPBOARD_TOO_LARGE);
+		expect(tooLarge).toMatchObject({ code: "E_ORBIT_CLIPBOARD_TOO_LARGE" });
+		vi.resetModules();
 		installFakeModules({});
 		const bare = await import("../../src/index.rn.js");
 		await expect(bare.writeText("x")).rejects.toMatchObject({

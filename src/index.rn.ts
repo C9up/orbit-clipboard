@@ -12,6 +12,7 @@ import { hasNativeModule, nativeModule } from "@c9up/orbit/modules";
 import * as errors from "./errors.js";
 import {
 	E_ORBIT_CLIPBOARD_DENIED,
+	E_ORBIT_CLIPBOARD_TOO_LARGE,
 	E_ORBIT_CLIPBOARD_UNAVAILABLE,
 } from "./errors.js";
 import { codeOf, messageOf } from "./platform.js";
@@ -38,11 +39,17 @@ function native(): NativeClipboard {
 	return nativeModule<NativeClipboard>(NAME);
 }
 
+/** The module's codes; any other failure is an unavailable clipboard. */
+const REFUSALS = new Map([
+	["E_ORBIT_CLIPBOARD_DENIED", E_ORBIT_CLIPBOARD_DENIED],
+	["E_ORBIT_CLIPBOARD_TOO_LARGE", E_ORBIT_CLIPBOARD_TOO_LARGE],
+]);
+
 function refused(error: unknown): Exception {
+	const code = codeOf(error);
 	const Refusal =
-		codeOf(error) === "E_ORBIT_CLIPBOARD_DENIED"
-			? E_ORBIT_CLIPBOARD_DENIED
-			: E_ORBIT_CLIPBOARD_UNAVAILABLE;
+		(code === undefined ? undefined : REFUSALS.get(code)) ??
+		E_ORBIT_CLIPBOARD_UNAVAILABLE;
 	return new Refusal([messageOf(error)], { cause: error });
 }
 

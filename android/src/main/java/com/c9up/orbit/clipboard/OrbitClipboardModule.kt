@@ -2,10 +2,13 @@ package com.c9up.orbit.clipboard
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import com.c9up.orbit.modules.OrbitContext
 import com.c9up.orbit.modules.OrbitMethod
 import com.c9up.orbit.modules.OrbitModule
 import com.c9up.orbit.modules.OrbitPromise
+import java.io.FileNotFoundException
+import java.util.concurrent.Executors
 
 /**
  * The system clipboard, as `@c9up/orbit-clipboard` reads and writes it on a
@@ -14,6 +17,9 @@ import com.c9up.orbit.modules.OrbitPromise
  * (12+), as a browser asks.
  */
 class OrbitClipboardModule(context: OrbitContext) : OrbitModule(context) {
+    /** Where reads run, one after another. */
+    private val reader = Executors.newSingleThreadExecutor { Thread(it, "orbit-clipboard").apply { isDaemon = true } }
+
     private fun manager(): ClipboardManager? =
         context.applicationContext.getSystemService(ClipboardManager::class.java)
 
@@ -37,28 +43,57 @@ class OrbitClipboardModule(context: OrbitContext) : OrbitModule(context) {
 
     @OrbitMethod
     fun readText(promise: OrbitPromise) {
-        context.runOnUiThread {
+        // Off the UI thread, and off the modules' thread every module shares:
+        // an item may be a content:// URI whose stream is slow, or never ends.
+        reader.execute {
             val clipboard = manager()
             if (clipboard == null) {
                 promise.reject(UNAVAILABLE, "this device has no clipboard service")
-                return@runOnUiThread
+                return@execute
             }
             try {
                 val clip = clipboard.primaryClip
-                val text =
-                    if (clip == null || clip.itemCount == 0) ""
-                    else clip.getItemAt(0).coerceToText(context.applicationContext)?.toString() ?: ""
-                promise.resolve(text)
+                promise.resolve(if (clip == null || clip.itemCount == 0) "" else text(clip.getItemAt(0)))
             } catch (error: SecurityException) {
                 // Read while the app is not in focus: Android refuses.
                 promise.reject(DENIED, error.message ?: "reading the clipboard was refused", error)
+            } catch (error: ClipText.TooLarge) {
+                promise.reject(TOO_LARGE, error.message, error)
+            } catch (error: Exception) {
+                // A clip larger than binder passes (about 1 MB) fails the
+                // system's reply: DeadSystemException. A provider's stream may
+                // fail too. Neither may end the app.
+                promise.reject(UNAVAILABLE, "the clipboard could not be read (${error.javaClass.simpleName})", error)
             }
         }
+    }
+
+    /**
+     * An item as text, as `ClipData.Item.coerceToText` makes it, except that a
+     * URI's stream is read only up to [ClipText.MAX_CHARS]: coerceToText reads
+     * it whole, so any app could put a huge file on the clipboard and end ours.
+     */
+    private fun text(item: ClipData.Item): String {
+        item.text?.let { return it.toString() }
+        val uri = item.uri
+        if (uri != null) {
+            val descriptor =
+                try {
+                    context.applicationContext.contentResolver.openTypedAssetFileDescriptor(uri, "text/*", null)
+                } catch (error: FileNotFoundException) {
+                    null
+                } catch (error: SecurityException) {
+                    null
+                }
+            return descriptor?.use { ClipText.read(it.createInputStream()) } ?: ClipText.unopened(uri.scheme, uri.toString())
+        }
+        return item.intent?.toUri(Intent.URI_INTENT_SCHEME) ?: ""
     }
 
     companion object {
         const val NAME = "OrbitClipboard"
         const val UNAVAILABLE = "E_ORBIT_CLIPBOARD_UNAVAILABLE"
         const val DENIED = "E_ORBIT_CLIPBOARD_DENIED"
+        const val TOO_LARGE = "E_ORBIT_CLIPBOARD_TOO_LARGE"
     }
 }
