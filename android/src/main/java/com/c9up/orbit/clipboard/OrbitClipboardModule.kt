@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import com.c9up.orbit.modules.OrbitContext
+import com.c9up.orbit.modules.OrbitLifecycleListener
 import com.c9up.orbit.modules.OrbitMethod
 import com.c9up.orbit.modules.OrbitModule
 import com.c9up.orbit.modules.OrbitPromise
@@ -17,9 +18,23 @@ import java.util.concurrent.Executors
  * has focus (10+) and tells the user when it reads what another app copied
  * (12+), as a browser asks.
  */
-class OrbitClipboardModule(context: OrbitContext) : OrbitModule(context) {
+class OrbitClipboardModule(context: OrbitContext) : OrbitModule(context), OrbitLifecycleListener {
     /** Where reads run, one after another. */
     private val reader = Executors.newSingleThreadExecutor { Thread(it, "orbit-clipboard").apply { isDaemon = true } }
+
+    /** Whether the app is in front, which tells a refused read from an empty clipboard. */
+    private val front = Front()
+
+    init {
+        // The registry drops this listener with the module (OrbitModules.reset).
+        context.addLifecycleListener(this)
+    }
+
+    override fun onHostResume() = front.onHostResume()
+
+    override fun onHostPause() = front.onHostPause()
+
+    override fun onHostDestroy() = front.onHostDestroy()
 
     private fun manager(): ClipboardManager? =
         context.applicationContext.getSystemService(ClipboardManager::class.java)
@@ -56,7 +71,7 @@ class OrbitClipboardModule(context: OrbitContext) : OrbitModule(context) {
                 val clip = clipboard.primaryClip
                 if (clip == null || clip.itemCount == 0) {
                     // Out of focus, Android 10+ hands back no clip, not an error.
-                    val focused = context.currentActivity?.hasWindowFocus() == true
+                    val focused = front.focused(context.currentActivity?.hasWindowFocus() == true)
                     if (ClipText.refused(Build.VERSION.SDK_INT, focused)) {
                         promise.reject(DENIED, "reading the clipboard was refused: the app is not in focus")
                     } else {
